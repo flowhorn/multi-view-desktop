@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show FlutterView;
 import 'package:collection/collection.dart';
 
 import 'package:flutter/foundation.dart';
@@ -173,6 +174,10 @@ class _MultiViewRootState extends State<_MultiViewRoot> with WidgetsBindingObser
   // WidgetsBindingObserver
   // --------------------------------------------------------------------------
 
+  // View and MediaQuery already listen for size and DPI changes. Rebuilding
+  // every window for each intermediate popup size re-runs every app builder.
+  final _mountedViews = <int, FlutterView?>{};
+
   @override
   void didChangeMetrics() {
     final dispatcher = WidgetsBinding.instance.platformDispatcher;
@@ -185,7 +190,7 @@ class _MultiViewRootState extends State<_MultiViewRoot> with WidgetsBindingObser
           _handleClose(id);
         }
       });
-    } else {
+    } else if (_mountedViews.entries.any((e) => !identical(dispatcher.view(id: e.key), e.value))) {
       setState(() {});
     }
   }
@@ -272,6 +277,7 @@ class _MultiViewRootState extends State<_MultiViewRoot> with WidgetsBindingObser
   Widget build(BuildContext context) {
     final dispatcher = WidgetsBinding.instance.platformDispatcher;
     final views = <Widget>[];
+    _mountedViews.clear();
     final entries = [..._viewsManagerImpl.windowEntries, ..._viewsManagerImpl.dialogEntries];
     final ids = entries.map((e) => e.key).toList()..sort();
     for (int i = 0; i < ids.length; i++) {
@@ -279,6 +285,7 @@ class _MultiViewRootState extends State<_MultiViewRoot> with WidgetsBindingObser
       final id = entry.key;
       final parentContext = entry.value.parentContext;
       final flutterView = dispatcher.view(id: id);
+      _mountedViews[id] = flutterView;
       if (flutterView != null) {
         final modalNotifier = _viewsManagerImpl.getDialogModalPublicIdsFromRealParentIdNotifier(id);
         views.add(
