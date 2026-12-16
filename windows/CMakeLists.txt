@@ -8,6 +8,7 @@ set(PLUGIN_NAME "multiview_desktop_plugin")
 
 add_library(${PLUGIN_NAME} SHARED
   "multi_view_desktop.cpp"
+  "popup_backdrop.cpp"
   "multi_view_desktop.h"
   "multi_view_desktop_plugin.cpp"
   "text_focus.h"

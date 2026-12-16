@@ -31,6 +31,7 @@ final class DetachedPopup {
   bool _hidden = true;
   Brightness? _backdrop;
   Brightness? _windowsAcrylic;
+  bool _windowsBlur = false;
 
   /// Create a hidden popup owned by the main window. The optional shape
   /// controls the macOS material and the X11 window mask in logical pixels.
@@ -69,13 +70,15 @@ final class DetachedPopup {
   /// Show or resize without taking focus. Uses the same coordinates as
   /// setPhysicalBounds. Pass a brightness to enable a macOS desktop material.
   /// [windowsAcrylic] opts into a light or dark acrylic backdrop on Windows.
-  /// Leave it null for a transparent popup without blur.
+  /// [windowsBlur] requests untinted desktop blur for a Flutter-painted panel.
+  /// Acrylic takes precedence. Unsupported systems retain a transparent host.
   /// [animation] animates changes to an already visible popup. Initial shows,
   /// reopens and platforms requesting reduced motion always position immediately.
   Future<void> present(
     Rect bounds, {
     Brightness? macOSBackdrop,
     Brightness? windowsAcrylic,
+    bool windowsBlur = false,
     AnimationSettings? animation,
   }) async {
     if (_destroyed) throw StateError('Popup already destroyed');
@@ -89,7 +92,8 @@ final class DetachedPopup {
     final wasVisible = _visible;
     if (!_visible ||
         (Platform.isMacOS && _backdrop != macOSBackdrop) ||
-        (Platform.isWindows && _windowsAcrylic != windowsAcrylic)) {
+        (Platform.isWindows &&
+            (_windowsAcrylic != windowsAcrylic || _windowsBlur != windowsBlur))) {
       _visible = false;
       await _channel.invokeMethod<void>(
         'configureDetachedPopup',
@@ -99,6 +103,7 @@ final class DetachedPopup {
           'radius': _radius,
           if (Platform.isWindows) ...{
             'acrylic': windowsAcrylic != null,
+            'blur': windowsBlur,
             'dark': windowsAcrylic == Brightness.dark,
           } else if (macOSBackdrop != null)
             'dark': macOSBackdrop == Brightness.dark,
@@ -110,6 +115,7 @@ final class DetachedPopup {
       }
       _backdrop = macOSBackdrop;
       _windowsAcrylic = windowsAcrylic;
+      _windowsBlur = windowsBlur;
     }
     void apply(Rect frame) {
       if (Platform.isMacOS) {

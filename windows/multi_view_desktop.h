@@ -116,6 +116,10 @@ class MultiViewDesktop {
   bool is_modal_ = false;
   bool is_popup_ = false;
   bool popup_acrylic_ = false;
+  bool popup_blur_ = false;
+  std::shared_ptr<struct PopupBackdrop> popup_backdrop_;
+  void UpdatePopupBackdrop(HWND hwnd, int width, int height, int inset, int diameter);
+  void SyncPopupBackdrop(HWND hwnd);
   bool popup_dark_ = false;
   void ConfigurePopupShape(double inset, double radius);
   void UpdatePopupShape();

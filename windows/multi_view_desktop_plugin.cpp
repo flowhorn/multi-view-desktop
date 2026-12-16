@@ -612,6 +612,7 @@ namespace multi_view_desktop {
                 }
             }
             window->popup_acrylic_ = MultiViewDesktop::BoolFromMap(args, "acrylic", false);
+            window->popup_blur_ = MultiViewDesktop::BoolFromMap(args, "blur", false);
             window->popup_dark_ = MultiViewDesktop::BoolFromMap(args, "dark", false);
             window->ApplyWindowComposition();
             window->ConfigurePopupShape(MultiViewDesktop::DoubleFromMap(args, "inset", 0),

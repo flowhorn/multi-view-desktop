@@ -531,6 +531,10 @@ namespace multi_view_desktop {
     LPARAM lparam
     ) {
     LRESULT result = 0;
+    if (message == WM_WINDOWPOSCHANGED) {
+        auto* window = MultiViewDesktop::Instance().FindByHwnd(hwnd);
+        if (window && window->popup_backdrop_) window->SyncPopupBackdrop(hwnd);
+    }
     if (
     MultiViewDesktopHandleWindowProc(hwnd, message, wparam, lparam, &result
     )) {
@@ -1505,7 +1509,8 @@ void MultiViewDesktop::ConfigurePopupShape(double inset, double radius) {
 }
 
 void MultiViewDesktop::UpdatePopupShape() {
-    if (!is_popup_ || (popup_radius_ <= 0 && popup_inset_ <= 0)) return;
+    if (!is_popup_ || (!popup_blur_ && !popup_backdrop_ &&
+                       popup_radius_ <= 0 && popup_inset_ <= 0)) return;
     HWND hwnd = GetMainWindow();
     RECT rect{};
     if (!GetClientRect(hwnd, &rect)) return;
@@ -1517,6 +1522,8 @@ void MultiViewDesktop::UpdatePopupShape() {
     const int limit = std::min(width, height) - 2 * inset;
     if (limit <= 0) return;
     const int diameter = std::min(limit, static_cast<int>(std::round(2 * popup_radius_ * scale)));
+    UpdatePopupBackdrop(hwnd, width, height, inset, diameter);
+    if (popup_radius_ <= 0 && popup_inset_ <= 0) return;
     HRGN region = CreateRoundRectRgn(inset, inset, width - inset + 1,
                                      height - inset + 1, diameter, diameter);
     if (!region) return;
