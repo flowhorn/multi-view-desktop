@@ -7,9 +7,11 @@
 
 #include <algorithm>
 #include <codecvt>
+#include <cmath>
 #include <cstdio>
 #include <dwmapi.h>
 #include <map>
+#include <locale>
 #include <memory>
 #include <sstream>
 
@@ -280,6 +282,19 @@ namespace multi_view_desktop {
         const int width = client_rect.right - client_rect.left;
         const int height = client_rect.bottom - client_rect.top;
         if (width <= 0 || height <= 0) {
+            return;
+        }
+        if (window->is_popup_) {
+            window->UpdatePopupShape();
+            RECT current{};
+            if (GetClientRect(flutter_hwnd, &current) &&
+                current.right == width && current.bottom == height) {
+                return;
+            }
+            // The Flutter child receives WM_SIZE. Avoid a synchronous paint
+            // and a second engine redraw for every intermediate popup size.
+            SetWindowPos(flutter_hwnd, nullptr, 0, 0, width, height,
+                         SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
             return;
         }
         MoveWindow(flutter_hwnd, client_rect.left, client_rect.top, width, height,
@@ -1473,6 +1488,40 @@ void MultiViewDesktop::SetBrightness(const flutter::EncodableMap &args) {
     const BOOL enable_dark_mode = brightness == "dark" ? TRUE : FALSE;
     DwmSetWindowAttribute(hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE,
                           &enable_dark_mode, sizeof(enable_dark_mode));
+}
+
+void MultiViewDesktop::ConfigurePopupShape(double inset, double radius) {
+    popup_inset_ = inset;
+    popup_radius_ = radius;
+    shape_scale_ = 0;
+    UpdatePopupShape();
+}
+
+void MultiViewDesktop::UpdatePopupShape() {
+    if (!is_popup_ || (popup_radius_ <= 0 && popup_inset_ <= 0)) return;
+    HWND hwnd = GetMainWindow();
+    RECT rect{};
+    if (!GetClientRect(hwnd, &rect)) return;
+    const int width = rect.right;
+    const int height = rect.bottom;
+    const double scale = MvdWindowsScaleForHwnd(hwnd);
+    if (width == shape_width_ && height == shape_height_ && scale == shape_scale_) return;
+    const int inset = static_cast<int>(std::round(popup_inset_ * scale));
+    const int limit = std::min(width, height) - 2 * inset;
+    if (limit <= 0) return;
+    const int diameter = std::min(limit, static_cast<int>(std::round(2 * popup_radius_ * scale)));
+    HRGN region = CreateRoundRectRgn(inset, inset, width - inset + 1,
+                                     height - inset + 1, diameter, diameter);
+    if (!region) return;
+    // SetWindowRgn can synchronously re-enter the host window procedure.
+    shape_width_ = width;
+    shape_height_ = height;
+    shape_scale_ = scale;
+    if (!SetWindowRgn(hwnd, region, TRUE)) {
+        // Windows only takes ownership on success.
+        DeleteObject(region);
+        shape_scale_ = 0;
+    }
 }
 
 void MultiViewDesktop::ApplyPopupShadowAndColor() {

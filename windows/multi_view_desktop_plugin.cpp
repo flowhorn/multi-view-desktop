@@ -73,6 +73,19 @@ namespace multi_view_desktop {
 
     }  // namespace
 
+    // Flutter added these options after the minimum supported Windows SDK.
+    template <typename Properties, typename Project>
+    auto CopyRendererSettings(Properties& props, const Project& project, int)
+        -> decltype(props.enable_flutter_gpu = project.enable_flutter_gpu(),
+                    props.impeller_switch, void()) {
+        props.impeller_switch =
+            static_cast<decltype(props.impeller_switch)>(project.impeller_switch());
+        props.enable_flutter_gpu = project.enable_flutter_gpu();
+    }
+
+    template <typename Properties, typename Project>
+    void CopyRendererSettings(Properties&, const Project&, long) {}
+
     FlutterDesktopEngineProperties BuildEngineProperties(
             const flutter::DartProject &project) {
         static std::wstring assets_path = L"data\\flutter_assets";
@@ -88,6 +101,7 @@ namespace multi_view_desktop {
         properties.dart_entrypoint = project.dart_entrypoint().empty()
                                      ? nullptr
                                      : project.dart_entrypoint().c_str();
+        CopyRendererSettings(properties, project, 0);
         properties.gpu_preference = static_cast<FlutterDesktopGpuPreference>(
                 project.gpu_preference());
         properties.ui_thread_policy = static_cast<FlutterDesktopUIThreadPolicy>(
@@ -201,7 +215,8 @@ namespace multi_view_desktop {
 
         if (message == WM_DPICHANGED) {
             window->pixel_ratio_ = static_cast<float>(LOWORD(wparam)) / USER_DEFAULT_SCREEN_DPI;
-            window->ForceChildRefresh();
+            if (window->is_popup_) window->UpdatePopupShape();
+            else window->ForceChildRefresh();
         }
 
         if (wparam && message == WM_NCCALCSIZE) {
@@ -523,6 +538,8 @@ namespace multi_view_desktop {
                 result->Error("NO_POPUP", "Expected a live popup");
                 return;
             }
+            window->ConfigurePopupShape(MultiViewDesktop::DoubleFromMap(args, "inset", 0),
+                                        MultiViewDesktop::DoubleFromMap(args, "radius", 0));
             SetLastError(ERROR_SUCCESS);
             if ((!SetWindowLongPtr(popup, GWLP_HWNDPARENT, 0) && GetLastError() != ERROR_SUCCESS) ||
                 !SetWindowPos(popup, HWND_TOPMOST, 0, 0, 0, 0,

@@ -113,6 +113,8 @@ class MultiViewDesktop {
   bool is_dialog_ = false;
   bool is_modal_ = false;
   bool is_popup_ = false;
+  void ConfigurePopupShape(double inset, double radius);
+  void UpdatePopupShape();
   int64_t modal_owner_view_id_ = -1;
   std::string title_bar_style_ = "normal";
   bool window_button_visibility_ = true;
@@ -209,6 +211,11 @@ class MultiViewDesktop {
   static std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
 
  private:
+  double popup_inset_ = 0;
+  double popup_radius_ = 0;
+  int shape_width_ = 0;
+  int shape_height_ = 0;
+  double shape_scale_ = 0;
   static std::string StringFromMap(const flutter::EncodableMap& args,
                                    const char* key,
                                    const std::string& fallback = {});
