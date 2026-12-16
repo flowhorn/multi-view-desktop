@@ -286,15 +286,11 @@ namespace multi_view_desktop {
         }
         if (window->is_popup_) {
             window->UpdatePopupShape();
-            RECT current{};
-            if (GetClientRect(flutter_hwnd, &current) &&
-                current.right == width && current.bottom == height) {
-                return;
-            }
-            // The Flutter child receives WM_SIZE. Avoid a synchronous paint
-            // and a second engine redraw for every intermediate popup size.
+            // SetParent preserves screen position. A newly attached view can
+            // already have the right size but be entirely outside its host.
             SetWindowPos(flutter_hwnd, nullptr, 0, 0, width, height,
-                         SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+                         SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER |
+                         SWP_SHOWWINDOW);
             return;
         }
         MoveWindow(flutter_hwnd, client_rect.left, client_rect.top, width, height,

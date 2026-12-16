@@ -602,16 +602,24 @@ namespace multi_view_desktop {
                 result->Error("NO_POPUP", "Expected a live popup");
                 return;
             }
+            // A reused detached popup has no owner. Avoid resetting it on
+            // every presentation, and verify the actual postcondition.
+            if (GetWindow(popup, GW_OWNER)) {
+                SetWindowLongPtr(popup, GWLP_HWNDPARENT, 0);
+                if (GetWindow(popup, GW_OWNER)) {
+                    result->Error("DETACH_FAILED", "Could not remove popup owner");
+                    return;
+                }
+            }
             window->popup_acrylic_ = MultiViewDesktop::BoolFromMap(args, "acrylic", false);
             window->popup_dark_ = MultiViewDesktop::BoolFromMap(args, "dark", false);
             window->ApplyWindowComposition();
             window->ConfigurePopupShape(MultiViewDesktop::DoubleFromMap(args, "inset", 0),
                                         MultiViewDesktop::DoubleFromMap(args, "radius", 0));
-            SetLastError(ERROR_SUCCESS);
-            if ((!SetWindowLongPtr(popup, GWLP_HWNDPARENT, 0) && GetLastError() != ERROR_SUCCESS) ||
-                !SetWindowPos(popup, HWND_TOPMOST, 0, 0, 0, 0,
+            MultiViewDesktop::ResizeFlutterContent(window);
+            if (!SetWindowPos(popup, HWND_TOPMOST, 0, 0, 0, 0,
                               SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW)) {
-                result->Error("SHOW_FAILED", "Could not detach and show popup");
+                result->Error("SHOW_FAILED", "Could not show popup: " + std::to_string(GetLastError()));
                 return;
             }
             result->Success();
