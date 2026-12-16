@@ -276,6 +276,7 @@ class PopupOwner extends ViewOwnerBase {
   int open({
     required int parentId,
     required Size size,
+    bool detached = false,
     required ViewCreatedCallback onCreated,
     AnimationSettings? animation,
   }) {
@@ -285,7 +286,12 @@ class PopupOwner extends ViewOwnerBase {
 
     int? newViewId;
     try {
-      newViewId = ffi.createPopupWindow(token: ViewOwnerBase.nativeCreateToken, parentId: parentId, windowSize: size);
+      newViewId = ffi.createPopupWindow(
+        token: ViewOwnerBase.nativeCreateToken,
+        parentId: parentId,
+        windowSize: size,
+        detached: detached,
+      );
     } catch (e, st) {
       throw Exception(
         'Failed to create popup window, tokenId: ${ViewOwnerBase.nativeCreateToken}. Error: $e, stack: $st',

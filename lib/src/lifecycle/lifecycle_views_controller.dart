@@ -164,11 +164,18 @@ class LifecycleViewsController {
   }) => modalDialogOwner.open(parentId: parentId, options: options, onCreated: onCreated, animation: animation);
 
   int openPopup({
+    bool detached = false,
     required int parentId,
     required Size size,
     required ViewCreatedCallback onCreated,
     AnimationSettings? animation,
-  }) => popupOwner.open(parentId: parentId, size: size, onCreated: onCreated, animation: animation);
+  }) => popupOwner.open(
+    parentId: parentId,
+    size: size,
+    detached: detached,
+    onCreated: onCreated,
+    animation: animation,
+  );
 
   void completeShow({required int viewId}) {
     completeShowLater(viewId);

@@ -528,6 +528,11 @@ namespace multi_view_desktop {
 }
 
 switch (message) {
+case WM_MOUSEACTIVATE:
+    if (GetWindowLongPtr(hwnd, GWL_EXSTYLE) & WS_EX_NOACTIVATE) {
+        return MA_NOACTIVATE;
+    }
+    break;
 case WM_ERASEBKGND: {
 MultiViewDesktop *window =
         MultiViewDesktop::Instance().FindByHwnd(hwnd);

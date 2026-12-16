@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "multi_view_desktop.h"
+#include "text_focus.h"
 #include "mvd_windows_screen.h"
 #include "mvd_windows_taskbar_menu.h"
 
@@ -124,6 +125,7 @@ namespace multi_view_desktop {
                                                  LPARAM lparam);
 
     private:
+        TextFocus text_focus_;
         flutter::PluginRegistrarWindows *registrar_;
         std::unique_ptr <flutter::MethodChannel<flutter::EncodableValue>>
                 screen_retriever_channel_;
@@ -403,6 +405,20 @@ namespace multi_view_desktop {
                 ? std::get<flutter::EncodableMap>(*method_call.arguments())
                 : flutter::EncodableMap();
 
+        if (method == "captureTextFocus") {
+            const auto token = text_focus_.Capture();
+            if (token) {
+                result->Success(flutter::EncodableValue(token));
+            } else {
+                result->Success();
+            }
+            return;
+        }
+        if (method == "matchesTextFocus") {
+            const auto token = MultiViewDesktop::Int64FromMap(args, "token");
+            result->Success(flutter::EncodableValue(text_focus_.Matches(token)));
+            return;
+        }
         if (method == "checkExistViewId") {
             const int64_t view_id = MultiViewDesktop::Int64FromMap(args, "viewId");
             result->Success(flutter::EncodableValue(impl.FindByViewId(view_id) != nullptr));

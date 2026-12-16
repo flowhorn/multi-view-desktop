@@ -2544,3 +2544,21 @@ Call `present` again to move, resize or change the backdrop. Use `hide()`
 to retain the view, and `await popup.destroy()` when disposing the owner.
 The shape applies to the macOS desktop material and X11 window mask.
 Compositors can restrict positioning and stacking on Wayland.
+
+Pass `animation: const AnimationSettings(duration: Duration(milliseconds: 180))`
+to `present` to interpolate bounds on resize. Keep the bottom center of
+both rectangles equal to expand upward. The first show is immediate.
+Hiding, destroying or presenting a newer frame interrupts the transition.
+
+On macOS, detached popups use a non-activating NSPanel at creation. For a
+manual check, put the caret in another app and click a popup control.
+The first click must fire, the other app must stay active, and subsequent
+typing must go to the original caret. Repeat while the owner is minimized.
+
+### Optional text focus check
+
+On macOS and Windows, `await DesktopTextFocus.capture()` returns an opaque
+token for an accessible text field. Use `await token.matches()` before
+delivering delayed input. A new capture invalidates previous tokens.
+Unsupported platforms and inaccessible fields return null. Checking the
+field does not read its text or verify selection offsets.

@@ -901,11 +901,6 @@ static void method_cb(FlMethodChannel*, FlMethodCall* method_call, gpointer) {
           g_signal_connect(popup, "map", G_CALLBACK(resize_mapped_popup), nullptr);
         }
       }
-      // GTK ignores resize requests for a non-resizable popup.
-      const int width = static_cast<int>(double_from_map(args, "width", 1) + 0.5);
-      const int height = static_cast<int>(double_from_map(args, "height", 1) + 0.5);
-      gtk_window_set_default_size(popup, width, height);
-      gtk_widget_set_size_request(view, width, height);
       response = ok_null();
     }
   } else if (g_strcmp0(method, "createPopupWindow") == 0) {

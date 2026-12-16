@@ -80,7 +80,6 @@ class WindowState {
 /// Borderless popup that never becomes key or main, so it cannot steal
 /// focus from the parent window.
 class MVDPopupWindow: NSWindow {
-    var detached = false
     override var canBecomeKey: Bool  { false }
     override var canBecomeMain: Bool { false }
 }
@@ -124,6 +123,7 @@ class MultiviewDesktopImpl: NSObject, NSWindowDelegate {
     private var sheetParents: [Int64: NSWindow] = [:]
     /// Popup viewId -> parent NSWindow.
     private var popupParents: [Int64: NSWindow] = [:]
+    private let textFocus = TextFocus()
     private var channel: FlutterMethodChannel?
     private var activationObserver: NSObjectProtocol?
 
@@ -393,6 +393,10 @@ class MultiviewDesktopImpl: NSObject, NSWindowDelegate {
             completeModalDialogCreate(args: args, result: result)
         case "createModalDialog":
             createModalDialogWindow(args: args, result: result)
+        case "captureTextFocus":
+            result(textFocus.capture())
+        case "matchesTextFocus":
+            result(textFocus.matches(int64(from: args, key: "token")))
         case "configureDetachedPopup":
             configureDetachedPopup(args, result: result)
         case "createPopupWindow":
@@ -626,7 +630,7 @@ class MultiviewDesktopImpl: NSObject, NSWindowDelegate {
     /// Mirrors Flutter's `createPopupWindow`: never key, auxiliary collection
     /// behavior, transparent until Dart shows it.
     @discardableResult
-    func createPopupWindow(args: [String: Any], result: FlutterResult) -> Int64 {
+    func createPopupWindow(args: [String: Any], detached: Bool = false, result: FlutterResult) -> Int64 {
         guard let engine else {
             result(FlutterError(code: "NO_ENGINE", message: "Engine not available", details: nil))
             return -1
@@ -648,20 +652,22 @@ class MultiviewDesktopImpl: NSObject, NSWindowDelegate {
         let height = args["height"] as? CGFloat ?? 320
 
         let newController = FlutterViewController(engine: engine, nibName: nil, bundle: nil)
-        // Popup is never the key window; track mouse while the app is active.
-        newController.mouseTrackingMode = .inActiveApp
+        newController.mouseTrackingMode = detached ? .always : .inActiveApp
         let viewId = newController.viewIdentifier
 
-        let newWindow = MVDPopupWindow(
-            contentRect: NSRect(x: 0, y: 0, width: width, height: height),
-            styleMask: .borderless,
-            backing: .buffered,
-            defer: false
-        )
+        let rect = NSRect(x: 0, y: 0, width: width, height: height)
+        let newWindow: NSWindow
+        if detached {
+            newWindow = DetachedPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel],
+                                      backing: .buffered, defer: false)
+            newWindow.hidesOnDeactivate = false
+        } else {
+            newWindow = MVDPopupWindow(contentRect: rect, styleMask: .borderless,
+                                       backing: .buffered, defer: false)
+        }
         newWindow.isReleasedWhenClosed = false
         newWindow.contentViewController = newController
         newWindow.setContentSize(NSSize(width: width, height: height))
-        newWindow.styleMask = .borderless
         newWindow.hasShadow = true
         newWindow.isOpaque = false
         newWindow.backgroundColor = .clear
@@ -683,7 +689,7 @@ class MultiviewDesktopImpl: NSObject, NSWindowDelegate {
         windowStates[viewId]?.isConfirmClose = true
         popupParents[viewId] = parentWindow
 
-        parentWindow.addChildWindow(newWindow, ordered: .above)
+        if !detached { parentWindow.addChildWindow(newWindow, ordered: .above) }
 
         DispatchQueue.main.async { [weak self] in
             self?.emitOnEvent("viewCreated", viewId: viewId, arg: Int64(token))
@@ -703,7 +709,7 @@ class MultiviewDesktopImpl: NSObject, NSWindowDelegate {
     /// lists it separately.
     func showPopupWindow(_ window: NSWindow, viewId: Int64) {
         window.alphaValue = windowStates[viewId]?.opacity ?? 1.0
-        if (window as? MVDPopupWindow)?.detached == true {
+        if window is DetachedPanel {
             window.orderFrontRegardless()
         } else if let parent = popupParents[viewId] {
             if window.parent !== parent {

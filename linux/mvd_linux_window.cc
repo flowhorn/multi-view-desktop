@@ -1274,6 +1274,11 @@ void MvdLinuxWindow::SetSize(double width, double height) {
   if (!window) {
     return;
   }
+  if (is_popup && view && !gtk_window_get_transient_for(window)) {
+    // Non-resizable popups need a content requisition on every animation frame.
+    gtk_window_set_default_size(window, static_cast<gint>(width), static_cast<gint>(height));
+    gtk_widget_set_size_request(GTK_WIDGET(view), static_cast<gint>(width), static_cast<gint>(height));
+  }
   gtk_window_resize(window, static_cast<gint>(width), static_cast<gint>(height));
   if (is_modal) {
     ClampToParentBounds();

@@ -1,6 +1,13 @@
 import Cocoa
 import FlutterMacOS
 
+// Refusing key status alone still allows AppKit to activate the application.
+// AppKit needs the nonactivatingPanel style when the panel is constructed.
+final class DetachedPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
 private final class PopupBackdrop: NSVisualEffectView {
     var radius: CGFloat = 0
 
@@ -18,16 +25,12 @@ extension MultiviewDesktopImpl {
             result(FlutterError(code: "INVALID_ARGUMENT", message: "Invalid popup geometry", details: nil))
             return
         }
-        guard let window = windows[id] as? MVDPopupWindow,
+        guard let window = windows[id] as? DetachedPanel,
               let controller = window.contentViewController as? FlutterViewController else {
             result(FlutterError(code: "NO_POPUP", message: "Expected a live popup", details: id))
             return
         }
-        window.parent?.removeChildWindow(window)
-        window.detached = true
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        window.hidesOnDeactivate = false
-        controller.mouseTrackingMode = .always
         let host = controller.view
         let existing = host.subviews.compactMap { $0 as? PopupBackdrop }.first
         if let dark = args["dark"] as? Bool {

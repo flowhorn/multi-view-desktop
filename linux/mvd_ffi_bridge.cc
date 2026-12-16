@@ -208,7 +208,7 @@ FLUTTER_PLUGIN_EXPORT void mvd_set_frame(int64_t view_id, double x, double y,
   if (wm->window) {
     gtk_window_get_size(wm->window, &cur_w, &cur_h);
   }
-  if (std::abs(cur_w - w) > 0.5 || std::abs(cur_h - h) > 0.5) {
+  if (wm->is_popup || std::abs(cur_w - w) > 0.5 || std::abs(cur_h - h) > 0.5) {
     wm->SetSize(w, h);
   }
 }

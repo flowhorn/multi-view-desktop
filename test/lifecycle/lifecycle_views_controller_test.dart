@@ -136,6 +136,18 @@ void main() {
       expect(h.ffi.hasCall('createWindow:$childId:parent=1'), isTrue);
     });
 
+    test('detached popups request a non-activating host at creation', () {
+      h.seedWindow(1);
+      final id = h.lifecycle.openPopup(
+        parentId: 1,
+        size: const Size(120, 40),
+        detached: true,
+        onCreated: (popupId) => h.seedPopup(popupId, parentId: 1),
+      );
+      expect(h.ffi.hasCall('createDetachedPopup:$id:parent=1'), isTrue);
+      expect(h.ffi.hasCall('createPopup:$id:parent=1'), isFalse);
+    });
+
     test('openPopup requires registered parent and configures close flags', () {
       expect(
         () => h.lifecycle.openPopup(parentId: 1, size: const Size(10, 10), onCreated: (_) {}),

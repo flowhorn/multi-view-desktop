@@ -114,6 +114,7 @@ abstract class FfiBridge implements Finalizable {
   late final _createWindowN = _lib!.lookupFunction<_CreateWinN, _CreateWinD>('mvd_create_window');
   late final _createDialogN = _lib!.lookupFunction<_CreateDlgN, _CreateDlgD>('mvd_create_modal_dialog');
   late final _completeModalDialogN = _lib!.lookupFunction<_V1N, _V1D>('mvd_complete_modal_dialog');
+  late final _createDetachedPanelN = _lib!.lookupFunction<_CreatePopN, _CreatePopD>('mvd_create_detached_panel');
   late final _createPopupN = _lib!.lookupFunction<_CreatePopN, _CreatePopD>('mvd_create_popup');
   late final _checkExistN = _lib!.lookupFunction<_I1N, _I1D>('mvd_check_exist');
   late final _setAnchorN = _lib!.lookupFunction<_V1N, _V1D>('mvd_set_anchor_view_id');
@@ -363,9 +364,15 @@ abstract class FfiBridge implements Finalizable {
     );
   }
 
-  int createPopupWindow({required int token, required int parentId, required Size windowSize}) {
+  int createPopupWindow({
+    required int token,
+    required int parentId,
+    required Size windowSize,
+    bool detached = false,
+  }) {
     if (!_supported) return _kNoViewId;
-    return _createPopupN(token, parentId, windowSize.width, windowSize.height);
+    final create = detached && Platform.isMacOS ? _createDetachedPanelN : _createPopupN;
+    return create(token, parentId, windowSize.width, windowSize.height);
   }
 
   void completeModalDialogCreate(int viewId) {
@@ -872,9 +879,14 @@ class RecordingFfiBridge extends FfiBridge {
   }
 
   @override
-  int createPopupWindow({required int token, required int parentId, required Size windowSize}) {
+  int createPopupWindow({
+    required int token,
+    required int parentId,
+    required Size windowSize,
+    bool detached = false,
+  }) {
     final id = _nextCreateId();
-    _rec('createPopup:$id:parent=$parentId');
+    _rec(detached ? 'createDetachedPopup:$id:parent=$parentId' : 'createPopup:$id:parent=$parentId');
     return id;
   }
 

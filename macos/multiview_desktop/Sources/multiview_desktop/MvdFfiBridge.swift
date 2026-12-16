@@ -169,6 +169,13 @@ public func mvdCreatePopup(_ token: Int64, _ parentId: Int64, _ w: Double, _ h: 
     ], result: noop)
 }
 
+@_cdecl("mvd_create_detached_panel")
+public func mvdCreateDetachedPanel(_ token: Int64, _ parentId: Int64, _ w: Double, _ h: Double) -> Int64 {
+    return impl().createPopupWindow(args: [
+        "token": Int(token), "parentId": parentId, "width": w, "height": h,
+    ], detached: true, result: noop)
+}
+
 // MARK: - App
 
 @_cdecl("mvd_check_exist")
