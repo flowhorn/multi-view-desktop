@@ -2537,12 +2537,15 @@ await WidgetsBinding.instance.endOfFrame;
 await popup.present(
   const Rect.fromLTWH(100, 100, 240, 60),
   macOSBackdrop: Brightness.light,
+  windowsAcrylic: Brightness.light,
 );
 ```
 
 Call `present` again to move, resize or change the backdrop. Use `hide()`
 to retain the view, and `await popup.destroy()` when disposing the owner.
-The shape applies to the macOS desktop material and X11 window mask.
+On Windows, pass light or dark brightness for acrylic or omit it to disable
+blur. Keep a translucent Flutter fill for systems without transparency.
+The shape applies to the macOS desktop material and Windows and X11 masks.
 Compositors can restrict positioning and stacking on Wayland.
 
 Pass `animation: const AnimationSettings(duration: Duration(milliseconds: 180))`
@@ -2554,6 +2557,15 @@ On macOS, detached popups use a non-activating NSPanel at creation. For a
 manual check, put the caret in another app and click a popup control.
 The first click must fire, the other app must stay active, and subsequent
 typing must go to the original caret. Repeat while the owner is minimized.
+
+### Windows Snap Layouts
+
+Wrap the maximize/restore control in `WindowsSnapLayout` to expose it to
+Windows 11. If the child contains several controls, use `buttonRect` to
+select just the maximize button in local logical coordinates. The host
+must forward window messages to `MultiViewDesktopHandleWindowProc`.
+Windows handles hover, click and snap settings. Keep the Flutter callback
+for keyboard activation and other platforms.
 
 ### Optional text focus check
 

@@ -1472,6 +1472,17 @@ void MultiViewDesktop::ApplyWindowComposition() {
         }
         ACCENTPOLICY policy = {accent_state, 2, accent_color, 0};
         WINCOMPATTRDATA data = {19, &policy, sizeof(policy)};
+        if (is_popup_ && popup_acrylic_) {
+            // A nonzero alpha is required for acrylic. Keep the tint subtle
+            // so the Flutter surface can supply its own foreground contrast.
+            ACCENTPOLICY acrylic = {ACCENT_ENABLE_ACRYLICBLURBEHIND, 0,
+                                    popup_dark_ ? 0x40181818 : 0x40FFFFFF, 0};
+            WINCOMPATTRDATA blur = {19, &acrylic, sizeof(acrylic)};
+            if (SetWindowCompositionAttribute(hWnd, &blur)) {
+                FreeLibrary(hModule);
+                return;
+            }
+        }
         SetWindowCompositionAttribute(hWnd, &data);
     }
     FreeLibrary(hModule);

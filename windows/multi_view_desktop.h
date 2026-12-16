@@ -109,10 +109,14 @@ class MultiViewDesktop {
   POINT maximum_size_ = {-1, -1};
   double pixel_ratio_ = 1;
   bool is_resizable_ = true;
+  RECT maximize_button_{};
+  int64_t maximize_owner_ = 0;
   bool is_skip_taskbar_ = false;
   bool is_dialog_ = false;
   bool is_modal_ = false;
   bool is_popup_ = false;
+  bool popup_acrylic_ = false;
+  bool popup_dark_ = false;
   void ConfigurePopupShape(double inset, double radius);
   void UpdatePopupShape();
   int64_t modal_owner_view_id_ = -1;

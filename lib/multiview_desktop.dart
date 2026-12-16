@@ -48,3 +48,4 @@ export 'src/widgets/window_caption.dart';
 export 'src/extensions.dart';
 export 'src/popup/detached_popup.dart';
 export 'src/desktop_text_focus.dart';
+export 'windows_snap_layout.dart';

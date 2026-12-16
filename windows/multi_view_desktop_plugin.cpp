@@ -1,6 +1,10 @@
 ﻿#include "include/multi_view_desktop/multi_view_desktop.h"
 
 #include <windows.h>
+#include <commctrl.h>
+#include <windowsx.h>
+#undef IsMaximized
+#undef IsMinimized
 
 #include <cstdint>
 
@@ -39,6 +43,30 @@ bool MvdIsEngineLifecycleMessage(UINT message);
 namespace multi_view_desktop {
 
     namespace {
+
+        bool IsMaximizeButton(MultiViewDesktop* window, HWND child, LPARAM position) {
+            if (!window || !child || !window->is_resizable_ ||
+                IsRectEmpty(&window->maximize_button_) ||
+                !(GetWindowLongPtr(GetParent(child), GWL_STYLE) & WS_MAXIMIZEBOX)) {
+                return false;
+            }
+            POINT point{GET_X_LPARAM(position), GET_Y_LPARAM(position)};
+            return ScreenToClient(child, &point) && PtInRect(&window->maximize_button_, point);
+        }
+
+        // The Flutter child normally owns the whole client area. Let Windows
+        // hit-test its parent only over the registered maximize control.
+        LRESULT CALLBACK CaptionChildProc(HWND child, UINT message, WPARAM wparam,
+                                          LPARAM lparam, UINT_PTR id, DWORD_PTR data) {
+            if (message == WM_NCHITTEST) {
+                auto* window = MultiViewDesktop::Instance().FindByHwnd(GetParent(child));
+                if (IsMaximizeButton(window, child, lparam)) return HTTRANSPARENT;
+            } else if (message == WM_NCDESTROY) {
+                RemoveWindowSubclass(child, CaptionChildProc, id);
+            }
+            (void)data;
+            return DefSubclassProc(child, message, wparam, lparam);
+        }
 
         bool IsWindows11OrGreater() {
             DWORD dw_version = 0;
@@ -247,6 +275,19 @@ namespace multi_view_desktop {
         } else if (message == WM_NCHITTEST) {
             if (!window->is_resizable_) {
                 return HTNOWHERE;
+            }
+            if (!IsRectEmpty(&window->maximize_button_) &&
+                IsMaximizeButton(window, MultiViewDesktopGetFlutterHwnd(view_id), lparam)) {
+                return HTMAXBUTTON;
+            }
+        } else if (message == WM_NCMOUSEMOVE && wparam == HTMAXBUTTON &&
+                   !IsRectEmpty(&window->maximize_button_)) {
+            // Preserve Flutter's hover feedback while DefWindowProc handles
+            // Snap Layouts and the native maximize/restore click.
+            HWND child = MultiViewDesktopGetFlutterHwnd(view_id);
+            POINT point{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+            if (child && ScreenToClient(child, &point)) {
+                SendMessage(child, WM_MOUSEMOVE, 0, MAKELPARAM(point.x, point.y));
             }
         } else if (message == WM_GETMINMAXINFO) {
             window->RefreshPixelRatio();
@@ -515,6 +556,11 @@ namespace multi_view_desktop {
         const int64_t view_id = MultiViewDesktop::Int64FromMap(args, "viewId");
         MultiViewDesktop *window = impl.FindByViewId(view_id);
         if (!window) {
+            if (method == "setMaximizeButton") {
+                // A view can be destroyed before its render tree detaches.
+                result->Success();
+                return;
+            }
             result->Error("NO_WINDOW", "No window for viewId");
             return;
         }
@@ -532,12 +578,33 @@ namespace multi_view_desktop {
                 ? std::get<flutter::EncodableMap>(*method_call.arguments())
                 : flutter::EncodableMap();
 
-        if (method == "configureDetachedPopup") {
+        if (method == "setMaximizeButton") {
+            const auto owner = MultiViewDesktop::Int64FromMap(args, "owner");
+            const HWND child = MultiViewDesktopGetFlutterHwnd(view_id);
+            if (MultiViewDesktop::BoolFromMap(args, "clear", false)) {
+                if (owner == window->maximize_owner_) {
+                    window->maximize_button_ = {};
+                    if (child) RemoveWindowSubclass(child, CaptionChildProc, 1);
+                }
+            } else if (child && GetParent(child) == window->GetMainWindow() &&
+                       SetWindowSubclass(child, CaptionChildProc, 1, 0)) {
+                window->maximize_owner_ = owner;
+                window->maximize_button_ = {
+                    static_cast<LONG>(MultiViewDesktop::Int64FromMap(args, "left")),
+                    static_cast<LONG>(MultiViewDesktop::Int64FromMap(args, "top")),
+                    static_cast<LONG>(MultiViewDesktop::Int64FromMap(args, "right")),
+                    static_cast<LONG>(MultiViewDesktop::Int64FromMap(args, "bottom"))};
+            }
+            result->Success();
+        } else if (method == "configureDetachedPopup") {
             HWND popup = window->GetMainWindow();
             if (!window->is_popup_ || !popup) {
                 result->Error("NO_POPUP", "Expected a live popup");
                 return;
             }
+            window->popup_acrylic_ = MultiViewDesktop::BoolFromMap(args, "acrylic", false);
+            window->popup_dark_ = MultiViewDesktop::BoolFromMap(args, "dark", false);
+            window->ApplyWindowComposition();
             window->ConfigurePopupShape(MultiViewDesktop::DoubleFromMap(args, "inset", 0),
                                         MultiViewDesktop::DoubleFromMap(args, "radius", 0));
             SetLastError(ERROR_SUCCESS);
