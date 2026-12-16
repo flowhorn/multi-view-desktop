@@ -80,6 +80,7 @@ class WindowState {
 /// Borderless popup that never becomes key or main, so it cannot steal
 /// focus from the parent window.
 class MVDPopupWindow: NSWindow {
+    var detached = false
     override var canBecomeKey: Bool  { false }
     override var canBecomeMain: Bool { false }
 }
@@ -392,6 +393,8 @@ class MultiviewDesktopImpl: NSObject, NSWindowDelegate {
             completeModalDialogCreate(args: args, result: result)
         case "createModalDialog":
             createModalDialogWindow(args: args, result: result)
+        case "configureDetachedPopup":
+            configureDetachedPopup(args, result: result)
         case "createPopupWindow":
             createPopupWindow(args: args, result: result)
         case "applicationShouldTerminateResponse":
@@ -700,7 +703,9 @@ class MultiviewDesktopImpl: NSObject, NSWindowDelegate {
     /// lists it separately.
     func showPopupWindow(_ window: NSWindow, viewId: Int64) {
         window.alphaValue = windowStates[viewId]?.opacity ?? 1.0
-        if let parent = popupParents[viewId] {
+        if (window as? MVDPopupWindow)?.detached == true {
+            window.orderFrontRegardless()
+        } else if let parent = popupParents[viewId] {
             if window.parent !== parent {
                 parent.addChildWindow(window, ordered: .above)
             }
@@ -716,7 +721,7 @@ class MultiviewDesktopImpl: NSObject, NSWindowDelegate {
     func closePopupWindow(_ window: NSWindow, viewId: Int64) {
         window.ignoresMouseEvents = false
         if let parent = popupParents[viewId] {
-            parent.removeChildWindow(window)
+            if window.parent === parent { parent.removeChildWindow(window) }
             popupParents.removeValue(forKey: viewId)
         }
         window.alphaValue = 0
@@ -813,7 +818,7 @@ class MultiviewDesktopImpl: NSObject, NSWindowDelegate {
         }
 
         if popupParents[viewId] != nil {
-            if let parent = popupParents[viewId] {
+            if let parent = popupParents[viewId], closingWindow.parent === parent {
                 parent.removeChildWindow(closingWindow)
             }
             popupParents.removeValue(forKey: viewId)

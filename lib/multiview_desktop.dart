@@ -46,3 +46,4 @@ export 'src/widgets/drag_to_move_area.dart';
 export 'src/widgets/drag_to_resize_area.dart';
 export 'src/widgets/window_caption.dart';
 export 'src/extensions.dart';
+export 'src/popup/detached_popup.dart';

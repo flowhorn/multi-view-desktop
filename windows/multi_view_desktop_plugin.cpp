@@ -501,7 +501,21 @@ namespace multi_view_desktop {
                 ? std::get<flutter::EncodableMap>(*method_call.arguments())
                 : flutter::EncodableMap();
 
-        if (method == "closeWindow") {
+        if (method == "configureDetachedPopup") {
+            HWND popup = window->GetMainWindow();
+            if (!window->is_popup_ || !popup) {
+                result->Error("NO_POPUP", "Expected a live popup");
+                return;
+            }
+            SetLastError(ERROR_SUCCESS);
+            if ((!SetWindowLongPtr(popup, GWLP_HWNDPARENT, 0) && GetLastError() != ERROR_SUCCESS) ||
+                !SetWindowPos(popup, HWND_TOPMOST, 0, 0, 0, 0,
+                              SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW)) {
+                result->Error("SHOW_FAILED", "Could not detach and show popup");
+                return;
+            }
+            result->Success();
+        } else if (method == "closeWindow") {
             window->Close();
             result->Success();
         } else if (method == "destroyWindow") {

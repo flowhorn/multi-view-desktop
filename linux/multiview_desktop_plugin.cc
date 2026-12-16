@@ -784,6 +784,40 @@ static void handle_view_method(FlMethodCall* method_call,
   fl_method_call_respond(method_call, response, nullptr);
 }
 
+struct PopupShape {
+  double inset;
+  double radius;
+};
+
+static void clip_popup(GtkWidget* view, GtkAllocation* bounds, gpointer data) {
+  const auto* shape = static_cast<PopupShape*>(data);
+  const double inset = shape->inset;
+  const int w = bounds->width;
+  const int h = bounds->height;
+  if (MIN(w, h) <= 2 * inset) return;
+  const double r = MIN(shape->radius, MIN(w, h) / 2.0 - inset);
+  const double edge = inset + r;
+  cairo_surface_t* mask = cairo_image_surface_create(CAIRO_FORMAT_A8, w, h);
+  cairo_t* cr = cairo_create(mask);
+  cairo_arc(cr, w - edge, edge, r, -G_PI_2, 0);
+  cairo_arc(cr, w - edge, h - edge, r, 0, G_PI_2);
+  cairo_arc(cr, edge, h - edge, r, G_PI_2, G_PI);
+  cairo_arc(cr, edge, edge, r, G_PI, 3 * G_PI_2);
+  cairo_fill(cr);
+  cairo_destroy(cr);
+  cairo_region_t* region = gdk_cairo_region_create_from_surface(mask);
+  cairo_region_translate(region, bounds->x, bounds->y);
+  gtk_widget_shape_combine_region(gtk_widget_get_toplevel(view), region);
+  cairo_region_destroy(region);
+  cairo_surface_destroy(mask);
+}
+
+static void resize_mapped_popup(GtkWidget* window, gpointer) {
+  gint width, height;
+  gtk_widget_get_size_request(gtk_bin_get_child(GTK_BIN(window)), &width, &height);
+  gtk_window_resize(GTK_WINDOW(window), width, height);
+}
+
 static void method_cb(FlMethodChannel*, FlMethodCall* method_call, gpointer) {
   const gchar* method = fl_method_call_get_name(method_call);
   FlValue* args = fl_method_call_get_args(method_call);
@@ -847,6 +881,33 @@ static void method_cb(FlMethodChannel*, FlMethodCall* method_call, gpointer) {
   } else if (g_strcmp0(method, "completeModalDialogCreate") == 0) {
     mvd_linux_complete_modal_dialog(int64_from_map(args, "viewId"));
     response = ok_null();
+  } else if (g_strcmp0(method, "configureDetachedPopup") == 0) {
+    auto entry = MvdLinuxWindow::Find(int64_from_map(args, "viewId"));
+    if (!entry || !entry->is_popup || !entry->window || !entry->view) {
+      response = err("NO_POPUP", "Expected a live popup");
+    } else {
+      GtkWindow* popup = entry->window;
+      GtkWidget* view = GTK_WIDGET(entry->view);
+      if (gtk_window_get_transient_for(popup)) {
+        gtk_window_set_transient_for(popup, nullptr);
+        if (gdk_display_supports_shapes(gtk_widget_get_display(view))) {
+          gtk_window_set_decorated(popup, FALSE);
+          auto* shape = new PopupShape{double_from_map(args, "inset", 0),
+                                       double_from_map(args, "radius", 0)};
+          g_signal_connect_data(view, "size-allocate", G_CALLBACK(clip_popup), shape,
+              [](gpointer data, GClosure*) { delete static_cast<PopupShape*>(data); },
+              static_cast<GConnectFlags>(0));
+        } else {
+          g_signal_connect(popup, "map", G_CALLBACK(resize_mapped_popup), nullptr);
+        }
+      }
+      // GTK ignores resize requests for a non-resizable popup.
+      const int width = static_cast<int>(double_from_map(args, "width", 1) + 0.5);
+      const int height = static_cast<int>(double_from_map(args, "height", 1) + 0.5);
+      gtk_window_set_default_size(popup, width, height);
+      gtk_widget_set_size_request(view, width, height);
+      response = ok_null();
+    }
   } else if (g_strcmp0(method, "createPopupWindow") == 0) {
     const int64_t parent_id = int64_from_map(args, "parentId");
     if (MvdLinuxWindow::Find(parent_id) == nullptr) {

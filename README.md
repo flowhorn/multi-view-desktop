@@ -2518,3 +2518,29 @@ Listens to modal dialog state for this window and fades a scrim in and out. Nati
 ## License
 
 [MIT](./LICENSE)
+
+## Detached desktop popups (fork extension)
+
+Use `DetachedPopup` for a floating status panel that stays visible while the
+main window is minimized. Regular anchored menus still use `PopupView`.
+Create the popup after startup, mount its `view` in a Flutter `ViewAnchor`,
+and present it after the first frame.
+
+```dart
+final popup = await DetachedPopup.create(
+  size: const Size(240, 60),
+  inset: 4,
+  cornerRadius: 16,
+);
+// In build: ViewAnchor(view: View(view: popup.view, child: panel), child: app)
+await WidgetsBinding.instance.endOfFrame;
+await popup.present(
+  const Rect.fromLTWH(100, 100, 240, 60),
+  macOSBackdrop: Brightness.light,
+);
+```
+
+Call `present` again to move, resize or change the backdrop. Use `hide()`
+to retain the view, and `await popup.destroy()` when disposing the owner.
+The shape applies to the macOS desktop material and X11 window mask.
+Compositors can restrict positioning and stacking on Wayland.
